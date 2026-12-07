@@ -1,0 +1,58 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request: {}
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  unit:
+    name: Unit Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run unit tests
+        run: /home/linuxbrew/.linuxbrew/bin/brew ruby test/bump_pull_requests_test.rb
+
+  dry-run:
+    name: Dry Run Against kitschpatrol/tap
+    runs-on: macos-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Tapping evaluates formulae too, so trust the tap before the action runs.
+      - name: Trust tap
+        run: brew trust kitschpatrol/tap
+
+      - name: Bump casks (dry run)
+        # actionlint doesn't accept the `$/` form yet: https://github.com/rhysd/actionlint/issues/711
+        uses: ./ # zizmor: ignore[self-repository]
+        with:
+          token: ${{ github.token }}
+          tap: kitschpatrol/tap
+          livecheck: true
+          dryrun: true
+          # A dry run still forks the tap unless told not to, and GITHUB_TOKEN can't fork
+          no_fork: true
+          # Skips the /user lookup, which GITHUB_TOKEN can't make
+          user_name: github-actions[bot]
+          user_email: 41898282+github-actions[bot]@users.noreply.github.com
