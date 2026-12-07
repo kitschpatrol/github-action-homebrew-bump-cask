@@ -7,6 +7,13 @@
 
 Fork of [macauley/action-homebrew-bump-cask/forks](https://github.com/macauley/action-homebrew-bump-cask/forks) merging some fixes from [other forks](https://github.com/macauley/action-homebrew-bump-cask/forks).
 
+This fork keeps at most one open bump pull request per cask, in both modes:
+
+- If an open pull request already proposes the new version, the Action skips the cask instead of failing to push over its branch.
+- Once a newer version's pull request is open, the Action closes the cask's older bump pull requests from the same author with a "Superseded by #N" comment, and deletes their branches. If the bump fails, the older pull requests stay open. With `dryrun`, nothing is closed.
+
+If any cask fails to bump, the Action still tries the rest, then fails with a list of the casks that didn't bump.
+
 The `package.json` is included simply to track metadata and run scripts.
 
 Original readme below:
@@ -56,8 +63,6 @@ The Action will extract all needed informations by itself, you just need to spec
     org: ORG # Optional, will create tap repo fork in organization
     no_fork: false # Optional, use the origin repository instead of forking
     tag: ${{github.ref}} # Optional, will be determined automatically
-    revision: ${{github.sha}} # Optional, will be determined automatically
-    force: false # Optional, if don't want to check for already open PRs
 ```
 
 ### Livecheck mode
@@ -78,7 +83,6 @@ If there are no outdated casks, the Action will just exit.
     user_name: name # Optional, will commit with this user name
     user_email: email@example.com # Optional, will commit with this user email
     org: ORG # Optional, will create tap repo fork in organization
-    force: false # Optional, if don't want to check for already open PRs
     livecheck: true # Need to set this input if want to use `brew livecheck`
 ```
 
