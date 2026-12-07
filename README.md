@@ -64,7 +64,6 @@ The Action will extract all needed informations by itself, you just need to spec
     no_fork: false # Optional, use the origin repository instead of forking
     tag: ${{github.ref}} # Optional, will be determined automatically
     revision: ${{github.sha}} # Optional, will be determined automatically
-    force: false # Optional, if don't want to check for already open PRs
 ```
 
 ### Livecheck mode
@@ -85,7 +84,6 @@ If there are no outdated casks, the Action will just exit.
     user_name: name # Optional, will commit with this user name
     user_email: email@example.com # Optional, will commit with this user email
     org: ORG # Optional, will create tap repo fork in organization
-    force: false # Optional, if don't want to check for already open PRs
     livecheck: true # Need to set this input if want to use `brew livecheck`
 ```
 
