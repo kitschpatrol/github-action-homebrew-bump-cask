@@ -1,6 +1,6 @@
 {
 	"name": "github-action-homebrew-bump-cask",
-	"version": "3.8.11",
+	"version": "4.0.0",
 	"private": true,
 	"description": "GitHub Action to bump Homebrew casks on new releases.",
 	"keywords": [

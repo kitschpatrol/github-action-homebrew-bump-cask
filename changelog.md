@@ -5,15 +5,39 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+Entries are drafted with LLM assistance via [Chagent](https://github.com/kitschpatrol/chagent).
+
+## [4.0.0] - 2026-12-07
+
+### Changed
+
+- **Breaking:** Require an explicit `tap` in standard and livecheck modes, removing the `homebrew/core` fallback.
+- Once a replacement bump PR opens, close older bump PRs for the same cask and author with a `Superseded by #N` comment, then delete their branches. Leave older PRs open on failed bumps and dry runs.
+
+### Removed
+
+- Remove the unused `revision` input. Workflows that still set it receive an unexpected-input warning.
+
+### Fixed
+
+- Skip duplicate bumps in both livecheck and release-triggered runs by matching open PR branches against the full cask version, including comma- and colon-separated components. Log the matching PR link.
+- Continue processing casks after Homebrew bump or PR lookup failures, and list every failed cask in the final error.
+- Link to `kitschpatrol/github-action-homebrew-bump-cask` in generated bump PR descriptions.
 
 ### Documentation
 
 - Add MIT license and latest-release badges to the README.
+- Add a getting-started workflow for scheduled and manual livecheck runs, with `brew trust` guidance for non-official taps on Homebrew 6, token setup, and concurrency controls.
+- Update standard and livecheck examples to use this fork’s `@v4` action and the required `tap` input, remove obsolete `force` and `revision` examples, and explain when a dry run can still fork the tap.
+- Document how the fork handles duplicate and superseded bump PRs and reports failures. Add local unit test instructions and a CI badge to the README.
+- Update maintainer and upstream contributor credits in the README and package metadata, and add the fork’s copyright to `license.txt`.
 
 ### Maintenance
 
 - Add Markdown automation to `fix` and `lint`, and update pnpm, formatting dependencies, workspace settings, and cleanup scripts.
+- Add Ubuntu unit tests for bump PR matching and supersession, plus a macOS livecheck dry run against `kitschpatrol/tap`.
+- Generate the changelog during releases with `chagent` and recognize both `v{version}` and `upstream/v{version}` tags when finding release history.
+- Update the GitHub Actions for generating release notes, publishing releases, syncing the upstream fork, and syncing repository metadata.
 
 ## [3.8.11] - 2026-10-27
 
@@ -131,6 +155,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Maintenance
 
 - Remove inherited formula integration-test and Dependabot workflows from the cask fork.
+
+## [1.0.0] - 2021-12-29
+
+### Added
+
+- Introduce a GitHub Action wrapping `brew bump-cask-pr`, with cask/tap selection and tag/revision defaults from workflow context.
+- Provide livecheck mode for selected casks or a whole tap, accepting comma-, space-, or newline-separated names and continuing other bumps after failures.
+- Expose `message`, `org`, `force`, and `dryrun` inputs for configuring bump pull requests.
+- Configure Git commit identity from the authenticated token user's profile, falling back to GitHub noreply addresses.
+
+### Documentation
+
+- Document standard/livecheck configuration, scheduling, macOS/Ubuntu runners, personal access token scopes, and an example cask workflow.
+
+### Maintenance
+
+- Package execution as composite shell steps using Homebrew Ruby and an initial Homebrew update/reset.
 
 ## [3.5.1] - 2020-12-21
 
@@ -362,24 +403,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Establish MIT licensing and integration workflows covering archive URL and Git revision bumps.
 
-## [1.0.0] - 2021-12-29
-
-### Added
-
-- Introduce a GitHub Action wrapping `brew bump-cask-pr`, with cask/tap selection and tag/revision defaults from workflow context.
-- Provide livecheck mode for selected casks or a whole tap, accepting comma-, space-, or newline-separated names and continuing other bumps after failures.
-- Expose `message`, `org`, `force`, and `dryrun` inputs for configuring bump pull requests.
-- Configure Git commit identity from the authenticated token user's profile, falling back to GitHub noreply addresses.
-
-### Documentation
-
-- Document standard/livecheck configuration, scheduling, macOS/Ubuntu runners, personal access token scopes, and an example cask workflow.
-
-### Maintenance
-
-- Package execution as composite shell steps using Homebrew Ruby and an initial Homebrew update/reset.
-
-[Unreleased]: https://github.com/kitschpatrol/github-action-homebrew-bump-cask/compare/v3.8.11...HEAD
 [1.0.0]: https://github.com/macauley/action-homebrew-bump-cask/releases/tag/v1.0.0
 [1.1.0]: https://github.com/dawidd6/action-homebrew-bump-formula/releases/tag/v1.1.0
 [1.2.0]: https://github.com/dawidd6/action-homebrew-bump-formula/compare/v1.1.0...v1.2.0
@@ -406,3 +429,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [3.8.9]: https://github.com/kitschpatrol/github-action-homebrew-bump-cask/compare/v3.8.8...v3.8.9
 [3.8.10]: https://github.com/kitschpatrol/github-action-homebrew-bump-cask/compare/v3.8.9...v3.8.10
 [3.8.11]: https://github.com/kitschpatrol/github-action-homebrew-bump-cask/compare/v3.8.10...v3.8.11
+[4.0.0]: https://github.com/kitschpatrol/github-action-homebrew-bump-cask/compare/v3.8.11...v4.0.0
