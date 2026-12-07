@@ -7,6 +7,13 @@
 
 Fork of [macauley/action-homebrew-bump-cask/forks](https://github.com/macauley/action-homebrew-bump-cask/forks) merging some fixes from [other forks](https://github.com/macauley/action-homebrew-bump-cask/forks).
 
+This fork keeps at most one open bump pull request per cask, in both modes:
+
+- If an open pull request already proposes the new version, the Action skips the cask instead of failing to push over its branch.
+- Once a newer version's pull request is open, the Action closes the cask's older bump pull requests from the same author with a "Superseded by #N" comment, and deletes their branches. If the bump fails, the older pull requests stay open. With `dryrun`, nothing is closed.
+
+If any cask fails to bump, the Action still tries the rest, then fails with a list of the casks that didn't bump.
+
 The `package.json` is included simply to track metadata and run scripts.
 
 Original readme below:

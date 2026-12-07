@@ -3,6 +3,7 @@
 require 'cask'
 require 'system_command'
 require 'utils/github'
+require_relative 'lib/bump_pull_requests'
 
 class Object
   def false?
@@ -45,6 +46,53 @@ module Homebrew
     output
   end
 
+  # Lists a repository's open pull requests, for BumpPullRequests.
+  #
+  # @param repo [String] e.g. `kitschpatrol/homebrew-tap`
+  # @return [Array<Hash>] GitHub REST pull request objects
+  def open_pull_requests(repo)
+    pull_requests = []
+    GitHub::API.paginate_rest("#{GitHub::API_URL}/repos/#{repo}/pulls", additional_query_params: 'state=open') do |page|
+      pull_requests.concat(page)
+    end
+    pull_requests
+  end
+
+  # Closes a bump pull request that a newer one supersedes, then deletes its
+  # branch, for BumpPullRequests. Failures only warn, since the newer pull
+  # request is already open.
+  #
+  # @param repo [String] repository the pull request is in
+  # @param pull_request [Hash] GitHub REST pull request object to close
+  # @param replacement [Hash] GitHub REST pull request object that supersedes it
+  # @return [void]
+  def close_superseded(repo, pull_request, replacement)
+    GitHub.create_issue_comment(repo, pull_request['number'], "Superseded by ##{replacement['number']}.")
+    GitHub::API.open_rest("#{GitHub::API_URL}/repos/#{repo}/pulls/#{pull_request['number']}",
+                          data: { state: 'closed' }, request_method: :PATCH)
+    puts "Closed superseded pull request #{pull_request['html_url']}"
+    delete_branch(pull_request)
+  rescue GitHub::API::Error => e
+    opoo "Could not close superseded pull request #{pull_request['html_url']}: #{e.message}"
+  end
+
+  # Deletes a pull request's head branch. Failures only warn.
+  #
+  # @param pull_request [Hash] GitHub REST pull request object
+  # @return [void]
+  def delete_branch(pull_request)
+    head_repo = pull_request.dig('head', 'repo', 'full_name')
+    branch = pull_request.dig('head', 'ref')
+    return if head_repo.nil? # The fork it came from was deleted
+
+    # `open_rest` only sends `request_method` along with a request body, so send an empty one
+    GitHub::API.open_rest("#{GitHub::API_URL}/repos/#{head_repo}/git/refs/heads/#{branch}",
+                          data: {}, request_method: :DELETE)
+    puts "Deleted branch #{head_repo}:#{branch}"
+  rescue GitHub::API::Error => e
+    opoo "Could not delete branch #{head_repo}:#{branch}: #{e.message}"
+  end
+
   # Get inputs
   message   	= ENV['HOMEBREW_BUMP_MESSAGE']  	#
   user_name 	= ENV['HOMEBREW_GIT_NAME']      	#
@@ -54,7 +102,6 @@ module Homebrew
   tap_path  	= ENV['HOMEBREW_BUMP_TAP']      	# 'userName/tapName'
   cask_name 	= ENV['HOMEBREW_BUMP_CASK']     	# 'caskName'
   tag_path  	= ENV['HOMEBREW_BUMP_TAG']      	# 'refs/tags/v1.2.3'
-  revision  	= ENV['HOMEBREW_BUMP_REVISION'] 	#
   livecheck 	= ENV['HOMEBREW_BUMP_LIVECHECK']	#
   dryrun    	= ENV['HOMEBREW_BUMP_DRYRUN']   	#
 
@@ -102,41 +149,16 @@ module Homebrew
             end
   message += '[`action-homebrew-bump-cask`](https://github.com/eugenesvk/action-homebrew-bump-cask)'
 
-  # Do the livecheck stuff or not
+  # Work out which casks to bump, and to which version
+  bumps = []
   if livecheck.false?
     # Change cask name to full name: 'caskName' → 'userName/tapName/caskName'
-    cask_full_name = tap_path + '/' + cask_name if !tap_path.blank? && !cask_name.blank?
+    cask_full_name = tap_path.blank? ? cask_name : "#{tap_path}/#{cask_name}"
+    cask           = Cask::CaskLoader.load(cask_full_name)
+    tag            = tag_path.delete_prefix 'refs/tags/' # 'refs/tags/v1.2.3' → 'v1.2.3'
+    version        = Version.parse tag
 
-    # Get info about cask
-    myCask          	= Cask::CaskLoader::FromTapLoader.new(cask_full_name).load(config: nil)
-    version_manifest	= myCask.version # v1.0.0
-    url_old         	= myCask.url     # https://github.com/dev/app/releases/download/$version/app.zip
-    is_git          	= (url_old.using === :git)
-
-    # Prepare tag and url
-    tag        	= tag_path.delete_prefix 'refs/tags/' # 'refs/tags/v1.2.3' → 'v1.2.3'
-    version_tag	= Version.parse tag
-    version    	= version_tag
-
-    exit(0) if version_tag == version_manifest # exit if no version update required
-
-    brew 'bump-cask-pr', # Finally bump the cask
-      '--no-audit'            	                      	, # Don't run brew audit before opening the PR
-      '--no-browse'           	                      	, # Print the pull request URL instead of opening in a browser
-      '--no-style'            	                      	, # Don't run brew style --fix (avoids RuboCop infinite loops)
-      "--message=#{message}"  	                      	, #
-      *("--fork-org=#{org}"   	unless org    .blank?)	, # Use the specified GitHub organization for forking
-      *("--no-fork"           	unless no_fork.false?)	, #
-      *("--version=#{version}"	)                     	, # Specify the new version for the cask
-      *('--dry-run'           	unless dryrun .false?)	, # Print what would be done rather than doing it
-      cask_full_name
-      # tag/revisions             	not supported in casks	  #
-      # *('--sha256=#{sha256}'    	if     sha)           	, # best effort to determine the SHA-256 will be made if the value is not supplied by the user
-      # *("--version=#{version}"  	unless is_git)        	, # Specify the new version for the cask
-      # *("--url=#{url_new}"      	unless url_new.blank?)	, # Specify the URL for the new download
-      # *("--url=#{url_new}"      	unless is_git)        	, # Specify the URL for the new download. Overrides #{version} templates, so skip it
-      # *("--tag=#{tag}"          	if     is_git)        	, # part of bump-formula-pr, not brew-cask-pr
-      # *("--revision=#{revision}"	if     is_git)        	, # part of bump-formula-pr, not brew-cask-pr
+    bumps << [cask, version.to_s] unless version == cask.version
   else
     # Support multiple casks in input and change to full names if tap
     cask_full_name = cask_name
@@ -155,52 +177,36 @@ module Homebrew
       '--json',
       *("--tap=#{tap_path}" if !tap_path.blank? && cask_full_name.blank?),
       *(cask_full_name      unless                 cask_full_name.blank?)
-    json = JSON.parse json
 
-    # Define error
-    err = nil
+    JSON.parse(json).each do |info|
+      next unless info['version'] # livecheck couldn't check this cask
 
-    # Loop over livecheck info
-    json.each do |info|
-      # Skip if there is no version field
-      next unless info['version']
-
-      # Get info about cask
-      cask_name = info['cask']
-      version = info['version']['latest']
-
-      puts "Processing cask: #{cask_name}, version: #{version}" # Log processing details
-
-      # Skip if a bump PR for this version is already open, since `brew bump-cask-pr`
-      # only warns about duplicates in non-official taps and then fails to push
-      # over the existing PR's branch
-      cask = Cask::CaskLoader.load(cask_name)
-      open_prs = GitHub.fetch_pull_requests(cask.token, cask.tap.remote_repository, state: 'open', version: version)
-      unless open_prs.empty?
-        puts "Skipping #{cask_name}, open pull request exists: #{open_prs.map { |pr| pr['html_url'] }.join(' ')}"
-        next
-      end
-
-      begin # Finally bump the cask
-        brew 'bump-cask-pr',
-          '--no-audit',
-          '--no-browse',
-          '--no-style',
-          "--message=#{message}",
-          "--version=#{version}",
-          *("--fork-org=#{org}"	unless org   .blank?),
-          *("--no-fork"        	unless no_fork.false?),
-          *('--dry-run'        	unless dryrun.false?),
-          cask_name
-      rescue ErrorDuringExecution => e
-        # Log the error details
-        puts "Error during bump-cask-pr for #{cask_name}: #{e.message}"
-        # Continue execution on error, but save the exception
-        err = e
-      end
+      bumps << [Cask::CaskLoader.load(info['cask']), info['version']['latest']]
     end
-
-    # Die if error occurred
-    odie err if err
   end
+
+  # Bump each cask, carrying on past failures so one broken cask doesn't block the rest
+  failed = []
+  bumps.each do |cask, version|
+    puts "Processing cask: #{cask.full_name}, version: #{version}"
+
+    BumpPullRequests.bump(github: self, repo: cask.tap.remote_repository, token: cask.token, version:,
+                          dry_run: !dryrun.false?) do
+      brew 'bump-cask-pr',
+        '--no-audit',                             # Don't run brew audit before opening the PR
+        '--no-browse',                            # Print the pull request URL instead of opening in a browser
+        '--no-style',                             # Don't run brew style --fix (avoids RuboCop infinite loops)
+        "--message=#{message}",
+        "--version=#{version}",                   # Specify the new version for the cask
+        *("--fork-org=#{org}" unless org.blank?), # Use the specified GitHub organization for forking
+        *('--no-fork' unless no_fork.false?),
+        *('--dry-run' unless dryrun.false?),      # Print what would be done rather than doing it
+        cask.full_name
+    end
+  rescue ErrorDuringExecution, GitHub::API::Error => e
+    puts "Error bumping #{cask.full_name}: #{e.message}"
+    failed << cask.full_name
+  end
+
+  odie "Could not bump #{failed.join(', ')}, see the errors above" unless failed.empty?
 end
