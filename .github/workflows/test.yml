@@ -25,8 +25,15 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Add Homebrew to PATH
+        run: echo /home/linuxbrew/.linuxbrew/bin >> "$GITHUB_PATH"
+
+      # Homebrew keeps minitest in an optional gem group
+      - name: Install minitest
+        run: brew install-bundler-gems --add-groups=formula_test
+
       - name: Run unit tests
-        run: /home/linuxbrew/.linuxbrew/bin/brew ruby test/bump_pull_requests_test.rb
+        run: brew ruby test/bump_pull_requests_test.rb
 
   dry-run:
     name: Dry Run Against kitschpatrol/tap
