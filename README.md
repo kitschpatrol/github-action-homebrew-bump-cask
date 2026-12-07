@@ -63,7 +63,6 @@ The Action will extract all needed informations by itself, you just need to spec
     org: ORG # Optional, will create tap repo fork in organization
     no_fork: false # Optional, use the origin repository instead of forking
     tag: ${{github.ref}} # Optional, will be determined automatically
-    revision: ${{github.sha}} # Optional, will be determined automatically
 ```
 
 ### Livecheck mode

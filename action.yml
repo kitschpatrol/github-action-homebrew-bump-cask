@@ -56,17 +56,6 @@ inputs:
       Example: refs/tags/v1.0.0
     required: false
     default: ${{github.ref}}
-  revision:
-    description: |
-      Git revision.
-
-      Only required for cask that use git to download the source.
-
-      It is determined automatically.
-
-      Example: 130d3a3af72f66780ae4e24cd143ae7a4d757f9d
-    required: false
-    default: ${{github.sha}}
   livecheck:
     description: |
       Use `brew livecheck` to determine outdated casks.
@@ -101,6 +90,5 @@ runs:
         HOMEBREW_BUMP_CASK: ${{inputs.cask}}
         HOMEBREW_BUMP_NO_FORK: ${{inputs.no_fork}}
         HOMEBREW_BUMP_TAG: ${{inputs.tag}}
-        HOMEBREW_BUMP_REVISION: ${{inputs.revision}}
         HOMEBREW_BUMP_LIVECHECK: ${{inputs.livecheck}}
         HOMEBREW_BUMP_DRYRUN: ${{inputs.dryrun}}
