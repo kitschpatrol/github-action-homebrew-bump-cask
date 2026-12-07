@@ -35,7 +35,7 @@ inputs:
 
       Example: dawidd6/tap
       Example: dawidd6/homebrew-tap
-    required: false
+    required: true
   cask:
     description: |
       Cask name.
@@ -60,9 +60,8 @@ inputs:
     description: |
       Use `brew livecheck` to determine outdated casks.
 
-      If tap input is specified - check all cask in this tap.
-      If cask input is specified - check one or more casks.
-      If cask and tap inputs are specified - check one or more casks in that tap.
+      If cask input is empty - check all casks in the tap.
+      If cask input is specified - check one or more casks in the tap.
     required: false
   dryrun:
     description: Pass --dry-run to `brew bump-cask-pr`

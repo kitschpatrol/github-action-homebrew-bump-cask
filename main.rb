@@ -106,6 +106,7 @@ module Homebrew
   dryrun    	= ENV['HOMEBREW_BUMP_DRYRUN']   	#
 
   # Check inputs
+  odie "Need 'tap' input specified" if tap_path.blank?
   if livecheck.false?
     odie "Need 'cask' input specified" if cask_name.blank?
     odie "Need 'tag' input specified"  if tag_path .blank?
@@ -135,11 +136,7 @@ module Homebrew
   git 'config', '--global', 'user.name' , user_name
   git 'config', '--global', 'user.email', user_email
 
-  if tap_path.blank?
-    brew 'tap', 'homebrew/core', '--force'
-  else # Tap the requested tap if applicable
-    brew 'tap', tap_path
-  end
+  brew 'tap', tap_path
 
   # Append additional PR message
   message = if message.blank?
@@ -147,24 +144,24 @@ module Homebrew
             else
               message + "\n\n"
             end
-  message += '[`action-homebrew-bump-cask`](https://github.com/eugenesvk/action-homebrew-bump-cask)'
+  message += '[`github-action-homebrew-bump-cask`](https://github.com/kitschpatrol/github-action-homebrew-bump-cask)'
 
   # Work out which casks to bump, and to which version
   bumps = []
   if livecheck.false?
     # Change cask name to full name: 'caskName' → 'userName/tapName/caskName'
-    cask_full_name = tap_path.blank? ? cask_name : "#{tap_path}/#{cask_name}"
+    cask_full_name = "#{tap_path}/#{cask_name}"
     cask           = Cask::CaskLoader.load(cask_full_name)
     tag            = tag_path.delete_prefix 'refs/tags/' # 'refs/tags/v1.2.3' → 'v1.2.3'
     version        = Version.parse tag
 
     bumps << [cask, version.to_s] unless version == cask.version
   else
-    # Support multiple casks in input and change to full names if tap
+    # Support multiple casks in input and change to full names
     cask_full_name = cask_name
     unless cask_name.blank?
       cask_full_name	= cask_full_name.split(/[ ,\n]/).reject(&:blank?)
-      cask_full_name	= cask_full_name.map { |f| tap_path + '/' + f } unless tap_path.blank?
+      cask_full_name	= cask_full_name.map { |f| tap_path + '/' + f }
     end
 
     # Get livecheck info
@@ -175,8 +172,8 @@ module Homebrew
       '--newer-only',
       '--full-name',
       '--json',
-      *("--tap=#{tap_path}" if !tap_path.blank? && cask_full_name.blank?),
-      *(cask_full_name      unless                 cask_full_name.blank?)
+      *("--tap=#{tap_path}" if cask_full_name.blank?),
+      *(cask_full_name unless cask_full_name.blank?)
 
     JSON.parse(json).each do |info|
       next unless info['version'] # livecheck couldn't check this cask
